@@ -1,0 +1,32 @@
+{
+    "id":  "FEAT-003",
+    "type":  "chore",
+    "description":  "Download and load models, then verify detection by the repo\u0027s own capabilities report, scripts/doctor.py and the control panel. Depends on FEAT-001 and FEAT-002.",
+    "status":  "blocked",
+    "steps":  [
+                  "Download Whisper model with whisper.load_model on cuda; choose per docs the default the repo expects (check src/utils/media_analysis.py and the guide for model name; if unspecified use \u0027turbo\u0027 or \u0027large-v3\u0027 which fits 12 GB, plus note cache path %USERPROFILE%\\.cache\\whisper). Verify by transcribing a short synthetic or generated test tone/speech file created in a scratch dir under the system temp (never a wedding file) or at minimum a successful load and a forward pass on cuda.",
+                  "Load open_clip ViT-B-32 pretrained laion2b_s34b_b79k on cuda and encode a random/synthetic image; report embedding shape and cache location (HF hub cache).",
+                  "Load transformers ClapModel and ClapProcessor laion/clap-htsat-unfused on cuda and embed a short synthetic audio array and a text string; report shapes.",
+                  "Run ollama pull nomic-embed-text; verify ollama list and a POST to http://127.0.0.1:11434/api/embed (or /api/embeddings) returns a vector. Also download sentence-transformers all-MiniLM-L6-v2 only as fallback and note it.",
+                  "Check whether Ollama and Whisper use the GPU (nvidia-smi during the embed and the whisper pass).",
+                  "Run venv\\Scripts\\python.exe scripts\\doctor.py. Then, read-only and without Resolve, call the repo\u0027s capabilities code from the venv (find the function behind media_analysis action \u0027capabilities\u0027 in src/utils/media_analysis.py and src/utils/embeddings.py detection helpers) with ffmpeg on the refreshed PATH, and record whether whisper, open_clip, CLAP, text embeddings, opencv and ffmpeg are reported available. If the media_analysis MCP tool is already connected, you may also call its capabilities action; do not run any analyze action, do not open or switch Resolve projects.",
+                  "Start the control panel (venv\\Scripts\\python.exe -m src.control_panel) in the background with the refreshed PATH, find its URL, fetch its capabilities/setup data (see src/analysis_dashboard.py boot capabilities and docs/guides/control-panel.md) with an HTTP request, record which tools it shows as detected, then stop the process. If starting it would launch Resolve or touch a project, stop and report instead.",
+                  "Update .agents/session-handoff.md with a short install-outcome section (time, what was installed, versions, open items), preserving existing content. Do not modify other repo files; run git status and confirm only ignored or untracked-ignored files changed (venv, .agents/tasks, handoff)."
+              ],
+    "acceptance_criteria":  [
+                                "Each of whisper, open_clip ViT-B-32, CLAP and nomic-embed-text loads and produces output, with cache paths recorded",
+                                "Capabilities output and control panel data report the installed backends as available (or exact reasons otherwise)",
+                                "scripts/doctor.py output saved in findings",
+                                "git status shows no tracked repo source file modified"
+                            ],
+    "verification":  [
+                         "venv\\Scripts\\python.exe scripts\\doctor.py",
+                         "ollama list",
+                         "git status --short"
+                     ],
+    "blocked_reason":  {
+                           "retryable":  true,
+                           "detail":  "No network (pypi.org, huggingface.co unreachable). Models not downloaded; ffmpeg/ollama paths invisible to sandbox."
+                       },
+    "findings":  "detect_capabilities offline: ffmpeg/ffprobe not seen (sandbox), whisper_cli yes (venv), opencv yes, open_clip yes, clap_audio no (needs ffmpeg), text backend sentence_transformers only (ollama binary not seen)."
+}

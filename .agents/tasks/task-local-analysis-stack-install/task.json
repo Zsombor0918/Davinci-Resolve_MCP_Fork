@@ -1,0 +1,14 @@
+{
+    "task_id":  "task-local-analysis-stack-install",
+    "task_description":  "Install and verify the local media-analysis stack (FFmpeg/FFprobe, CUDA PyTorch, Whisper, OpenCLIP, CLAP, OpenCV, Ollama nomic-embed-text) in the repo Python 3.14 venv without changing repo source, touching media or Resolve projects.",
+    "status":  "blocked",
+    "feature_order":  [
+                          "FEAT-001",
+                          "FEAT-002",
+                          "FEAT-003"
+                      ],
+    "blocked_reason":  {
+                           "retryable":  true,
+                           "detail":  "Sandbox cannot see winget dirs (LOCALAPPDATA redirected, access denied) and has no network. Remaining: user must run model downloads in own PowerShell, then ask for verification."
+                       }
+}

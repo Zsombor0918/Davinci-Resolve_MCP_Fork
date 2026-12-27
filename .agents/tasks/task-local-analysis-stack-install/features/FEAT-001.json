@@ -1,0 +1,26 @@
+{
+    "id":  "FEAT-001",
+    "type":  "chore",
+    "description":  "Baseline and system tools: record baseline (scripts/doctor.py, pip list), install FFmpeg/FFprobe and Ollama via winget, make ffmpeg/ffprobe reachable from the venv python process.",
+    "status":  "blocked",
+    "steps":  [
+                  "Run venv\\Scripts\\python.exe scripts\\doctor.py and save the output in findings as baseline.",
+                  "Read docs/install.md and docs/guides/media-analysis-guide.md (from ~line 673 onward for Whisper, CLIP, CLAP, embeddings) and note how the server finds ffmpeg and whisper (which device it uses).",
+                  "winget install an FFmpeg build that includes ffmpeg.exe and ffprobe.exe (Gyan.FFmpeg); accept agreements. Locate the bin directory.",
+                  "Ensure the bin directory is on the persistent user PATH, then verify from a fresh process: powershell -NoProfile -Command with PATH rebuilt from machine+user env, run venv\\Scripts\\python.exe -c \"import shutil,subprocess;print(shutil.which(\u0027ffmpeg\u0027),shutil.which(\u0027ffprobe\u0027))\" and ffmpeg -version, ffprobe -version.",
+                  "winget install Ollama.Ollama; confirm ollama.exe path and that the service responds at http://127.0.0.1:11434 (start it if needed).",
+                  "Report in findings that already running processes (MCP client, Resolve) need a restart to see the new PATH."
+              ],
+    "acceptance_criteria":  [
+                                "ffmpeg and ffprobe -version succeed when launched from a process using the refreshed PATH, and shutil.which in venv python finds both",
+                                "ollama --version succeeds"
+                            ],
+    "verification":  [
+                         "venv\\Scripts\\python.exe scripts\\doctor.py shows ffmpeg detected"
+                     ],
+    "blocked_reason":  {
+                           "retryable":  true,
+                           "detail":  "winget.exe (App Execution Alias in WindowsApps) cannot be executed from the sandboxed shell: \u0027A fajlhoz a rendszer nem ferhet hozza\u0027 (same WinError 1920 as the Store python stubs). Gyan.FFmpeg and Ollama.Ollama were not installed. Needs winget run outside the sandbox, or approval to download the ffmpeg and Ollama installers directly."
+                       },
+    "findings":  "Baseline doctor.py (venv py3.14.0, Resolve 11.7.0-dirty checkout): scripting API paths FAIL, DaVinciResolveScript import FAIL, extras numpy/librosa/whisper/open_clip/transformers/cv2 all absent; doctor prints no ffmpeg line. Server finds ffmpeg/ffprobe via shutil.which (src/utils/media_analysis.py ~1935), so PATH of the server process matters. No repo files modified. | Retry: user installed ffmpeg 9.1 + Ollama 0.40.25 manually; not verifiable from sandbox."
+}

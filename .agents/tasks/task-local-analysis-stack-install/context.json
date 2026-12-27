@@ -1,0 +1,26 @@
+{
+  "project_type": "Python MCP server (Gursky DaVinci Resolve MCP) plus local control panel; this task is install and verify only",
+  "language": "Python 3.14.0 in venv\\Scripts\\python.exe",
+  "build_system": "pip in repo venv; install.py; no build step",
+  "test_framework": "none for this task; verification via scripts/doctor.py, media_analysis capabilities, control panel, direct model-load scripts",
+  "build_command": "venv\\Scripts\\python.exe scripts\\doctor.py",
+  "test_command": "venv\\Scripts\\python.exe scripts\\doctor.py (plus the feature verification commands)",
+  "verification_instructions": "1) venv python: torch.cuda.is_available(), device name, real matmul on cuda, capability (12,0). 2) ffmpeg/ffprobe -version run from the venv process env. 3) load whisper, open_clip ViT-B-32 laion2b_s34b_b79k, CLAP laion/clap-htsat-unfused, cv2 import, ollama list shows nomic-embed-text and an embed call to http://127.0.0.1:11434 returns a vector. 4) scripts/doctor.py. 5) capabilities via src.utils.media_analysis / embeddings detection functions from the venv python (read-only, no Resolve) or the media_analysis tool action capabilities. 6) control panel: start 'venv\\Scripts\\python.exe -m src.control_panel' and check its capabilities endpoint or setup page.",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "Use venv\\Scripts\\python.exe -m pip. PowerShell 5.1: no && or ||. Install ffmpeg via winget (Gyan.FFmpeg or BtbN) and ollama via winget (Ollama.Ollama). winget exists at WindowsApps. ffmpeg is not on PATH now; new PATH needs a fresh process, so prefer making the venv process see it (user PATH update and/or a shim directory) and verify by launching a fresh process with the refreshed PATH. Do not edit repo source code.",
+  "environment_constraints": "Windows, PowerShell 5.1, CIM/WMI denied. RTX 5070 12 GB, driver 617.42, sm_120 needs torch cu128 (https://download.pytorch.org/whl/cu128). Python 3.14 only (no 3.12). Venv currently has only MCP base deps. User authorised installs and model downloads. Never touch source media, Resolve projects, timelines, proxies; do not run analysis on wedding footage or upload anything. Do not write to a Resolve project or analysis store. Do not change repo source. Python 3.12 fallback only after concrete pip error evidence; then keep old venv (rename to venv-py314-backup) and use one new venv for the whole MCP.",
+  "contribution_requirements": "AGENTS.md: source-media safety; do not duplicate version numbers in docs; handoff note .agents/session-handoff.md may be updated at the end (local, git-ignored).",
+  "key_patterns": "Backends are detected, never installed. src/utils/embeddings.py: ollama nomic-embed-text at DAVINCI_RESOLVE_MCP_OLLAMA_URL (default http://127.0.0.1:11434), env DAVINCI_RESOLVE_MCP_EMBED_MODEL, fallback sentence_transformers all-MiniLM-L6-v2; visual open_clip ViT-B-32 laion2b_s34b_b79k; audio transformers ClapModel laion/clap-htsat-unfused (~600MB). src/utils/media_analysis.py ~line 1600 holds install command catalogue (ollama: winget install Ollama.Ollama then ollama pull nomic-embed-text).",
+  "relevant_files": [
+    "docs/install.md",
+    "docs/guides/media-analysis-guide.md",
+    "docs/guides/control-panel.md",
+    "scripts/doctor.py",
+    "src/utils/embeddings.py",
+    "src/utils/media_analysis.py",
+    "src/control_panel.py",
+    "src/analysis_dashboard.py",
+    ".agents/session-handoff.md"
+  ],
+  "directory_structure": "src/ server and utils; scripts/ doctor and audit; docs/ guides; venv/ Python 3.14 repo venv; .agents/ skills, hooks, tasks"
+}

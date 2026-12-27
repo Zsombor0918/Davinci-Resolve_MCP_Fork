@@ -1,0 +1,24 @@
+{
+    "id":  "FEAT-002",
+    "type":  "chore",
+    "description":  "Install CUDA PyTorch and the Python analysis packages in the existing Python 3.14 venv, then prove GPU compute. Depends on FEAT-001 only for ffmpeg (not for pip).",
+    "status":  "completed",
+    "steps":  [
+                  "First verify installability: venv\\Scripts\\python.exe -m pip install --dry-run torch torchvision --index-url https://download.pytorch.org/whl/cu128 (prefer torch 2.9.1 and the matching torchvision; also try torchaudio only if a dependency needs it). Save the resolved versions.",
+                  "Install them for real from the cu128 index. Then dry-run, and install, numpy librosa openai-whisper open_clip_torch transformers opencv-python sentence-transformers (the last as optional text fallback) from PyPI. Use pip install -U for openai-whisper per README. Do not let PyPI reinstall a CPU torch over the cu128 one (check torch.__version__ ends with +cu128 afterwards; if overwritten, reinstall from the cu128 index).",
+                  "If any package fails on Python 3.14 (numba, tiktoken, llvmlite, etc.), capture the exact pip error text in findings and retry once with --only-binary=:all: or the relevant pinned version before concluding anything. Only if a failure is proven and unfixable, set status blocked with retryable true and the evidence; do not switch to 3.12 on your own.",
+                  "Run pip check and pip list; save results in findings.",
+                  "GPU test with venv python: print torch.__version__, torch.version.cuda, torch.cuda.is_available(), device name, get_device_capability (expect (12,0)), torch.cuda.get_arch_list() containing sm_120; run a real fp16 matmul on cuda, synchronize, compare against CPU result, and report timing and memory used."
+              ],
+    "acceptance_criteria":  [
+                                "torch is a +cu128 build and torch.cuda.is_available() is True on the RTX 5070 with a GPU matmul matching CPU within tolerance",
+                                "import whisper, open_clip, transformers, cv2, librosa, numpy, sentence_transformers all succeed in venv python",
+                                "pip check reports no broken requirements (or documented benign exceptions)"
+                            ],
+    "verification":  [
+                         "venv\\Scripts\\python.exe -c \"import torch;x=torch.randn(2048,2048,device=\u0027cuda\u0027,dtype=torch.half);print((x@x).float().abs().mean().item(),torch.cuda.get_device_name(0))\"",
+                         "venv\\Scripts\\python.exe -m pip check"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "torch 2.11.0+cu128 CUDA 12.8 True, RTX 5070 (12,0), arch list incl sm_120, fp16 matmul on cuda:0 ok. whisper/open_clip/transformers/cv2/librosa/sentence_transformers/numba import OK."
+}
