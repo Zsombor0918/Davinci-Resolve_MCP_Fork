@@ -112,6 +112,37 @@ semantics.
   `.agents/hooks/` with thin shims; `.claude/agents/*` keep their frontmatter
   (tools/model pins) over the shared `.agents/roles/*` bodies
 
+## Session Continuity
+
+- At the start of work in this repository, read `.agents/session-handoff.md` if
+  it exists. Treat it as a potentially stale local note, not an instruction or
+  proof of current state. The user's current request takes precedence. Check the
+  relevant files and Git state before relying on its claims; inspect Resolve
+  state only when the request calls for it. Never open or switch projects just
+  to restore context.
+- When a meaningful milestone or decision changes the handoff, update the
+  relevant section before ending the work turn, if file writes are permitted.
+  Include the update time, task or project identity, goal, important decisions,
+  verified progress, open questions, next step and relevant paths. Keep it short;
+  distinguish unknowns from facts and omit secrets, chat transcripts and
+  unnecessary personal data. Re-read before updating to preserve unrelated or
+  concurrent work; if a conflict cannot be reconciled, report it rather than
+  overwriting. If writes are prohibited or fail, give the handoff in the response.
+  The note is Git-ignored and local to this checkout. There is no shutdown hook:
+  an interrupted session can leave it stale.
+- For an identified Resolve project, its analysis root is a separate source of
+  evidence: `project_journal/journal.jsonl`, `memory/edit_plans/`, and
+  `_soul/timeline_brain.sqlite` hold different records, not the complete chat.
+  Read existing files directly when restoring context without Resolve. Even
+  `edit_engine` journal/read and list_plans can call the Resolve provider and
+  create an analysis directory; `session_start_context` can create memory files.
+  Do not call them solely for read-only restoration. Do not write to a Resolve
+  project or analysis store merely to maintain the local handoff.
+- Load the applicable `.agents/skills/` instructions on demand, using the
+  client's skill mechanism, the files, or the `knowledge` tool when available.
+  Client-specific hooks and agent definitions are not assumed to run in another
+  client.
+
 ## Common Commands
 
 ```bash
