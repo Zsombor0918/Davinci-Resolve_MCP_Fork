@@ -144,16 +144,19 @@ def _clip_row(project_root: str, clip_ref: Any) -> Tuple[Optional[Dict[str, Any]
 # ── decoding ─────────────────────────────────────────────────────────────────
 
 
-def decode_audio(path: str, sample_rate: int = AUDIO_SAMPLE_RATE, timeout: int = 600) -> "Any":
+def decode_audio(
+    path: str, sample_rate: int = AUDIO_SAMPLE_RATE, timeout: int = 600, *,
+    stream: int = 0, channel: Optional[int] = None, max_seconds: int = MAX_AUDIO_SECONDS,
+) -> "Any":
     """Decode a media file's audio to mono float32 PCM via ffmpeg."""
     cmd = [
         shutil.which("ffmpeg") or "ffmpeg",
         "-nostdin", "-v", "error",
         *ffmpeg_input(path),
-        "-map", "0:a:0",
-        "-ac", "1",
+        "-map", f"0:a:{stream}",
+        *(["-ac", "1"] if channel is None else ["-af", f"pan=mono|c0=c{channel}"]),
         "-ar", str(sample_rate),
-        "-t", str(MAX_AUDIO_SECONDS + 1),
+        "-t", str(max_seconds + 1),
         "-f", "f32le",
         "-",
     ]
@@ -161,8 +164,8 @@ def decode_audio(path: str, sample_rate: int = AUDIO_SAMPLE_RATE, timeout: int =
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg audio decode failed: {proc.stderr.decode('utf-8', 'replace')[:500]}")
     samples = _np.frombuffer(proc.stdout, dtype=_np.float32)
-    if samples.size > MAX_AUDIO_SECONDS * sample_rate:
-        raise RuntimeError(f"the audio runs longer than {MAX_AUDIO_SECONDS} seconds, which is the limit for this analysis")
+    if samples.size > max_seconds * sample_rate:
+        raise RuntimeError(f"the audio runs longer than {max_seconds} seconds, which is the limit for this analysis")
     return samples
 
 

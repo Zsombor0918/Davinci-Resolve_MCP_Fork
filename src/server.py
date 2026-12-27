@@ -28435,9 +28435,13 @@ async def media_analysis(action: str, params: Optional[Dict[str, Any]] = None, c
       strata_status(clip_id?) -> perception-strata inventory (events/curves/words/story beats) for the project or one clip
       backfill_words(analysis_root?) -> promote word timestamps from stored report blobs into transcript_words rows
       strata_run(clip_id, analyzers?) -> run local strata analyzers (prosody | beat_grid | motion_energy | face) on one clip; default = whatever this machine can run
+        analyzers=["channel_audio"] runs local Whisper and level measurements separately on a stereo clip.
+        audio_stream_index=0, audio_channels=[0,1], language?, force=false. Use media_pool.get_selected and call once per clip.
       take_diff(clip_a, clip_b, text?) -> align two takes on transcript words and diff their delivery (pace, pauses, pitch, energy) — measures only, never picks
       cut_candidates(clip_id, time_seconds, window_seconds?, fps?, limit?) -> rank cut frames around an intended joint with reasons (blink/pause/word-gap/breath/beat/motion) — aims, never decides
       strata_query(clip_id?, start_seconds?, end_seconds?, match_word?, context_seconds?, include_curve_values?, limit?) -> cross-track window bundle for a clip, or project-wide word find with joined context per hit
+        audio_channels=[0,1] reads saved channel transcripts and levels for a source-time window (end_seconds required, max 60 seconds).
+        Both channel actions accept an explicit existing project_root and clip_id or clip_uuid for local use without Resolve.
       timeline_strata(timeline_name, timeline_version?, record_start_frame?, record_end_frame?, fps?) -> project clip strata through a timeline's recorded placements (whole-clip bundles; frames are absolute record frames incl. start-timecode offset; fps defaults to the snapshot's stored value; source-offset mapping needs the live item)
       plan_story_beats(clip_id) -> timecoded transcript digest + prosody evidence + JSON schema for the host model to segment into story beats (no LLM call server-side)
       commit_story_beats(clip_id, beats, source_model?) -> validate + persist host-produced story beats; machine commits supersede machine rows only, human rows always win
@@ -28480,7 +28484,23 @@ def _media_analysis_sync(action: str, params: Optional[Dict[str, Any]] = None, c
     the Resolve gate, so its Resolve calls and ffmpeg work neither block the event
     loop nor run alongside another tool's Resolve calls. Its async helpers run on a
     private event loop in the same thread (_run_coroutine_here)."""
-    p = _params(_media_analysis_apply_setup_defaults(action, dict(params or {})))
+    raw = dict(params or {})
+    analyzers = raw.get("analyzers") or raw.get("analyzer")
+    channel_run = action == "strata_run" and (
+        analyzers == "channel_audio" or isinstance(analyzers, list) and "channel_audio" in analyzers
+    )
+    channel_query = action == "strata_query" and "audio_channels" in raw
+    if action == "strata_run" and "audio_channels" in raw and not channel_run:
+        return _err('Channel analysis requires analyzers=["channel_audio"]')
+    if channel_run and analyzers not in ("channel_audio", ["channel_audio"]):
+        return _err("Run channel_audio separately from standard analyzers")
+    if (channel_run or channel_query) and "project_root" in raw:
+        from src.utils import channel_audio
+        clip_ref = raw.get("clip_id") or raw.get("clip_uuid")
+        if not clip_ref or not isinstance(raw["project_root"], str) or not os.path.isabs(raw["project_root"]):
+            return _err("Channel analysis requires an absolute existing project_root and a clip_id or clip_uuid")
+        return channel_audio.handle(action, raw["project_root"], clip_ref, raw)
+    p = _params(_media_analysis_apply_setup_defaults(action, raw))
 
     # First-run frame-sampling prompt: if the user has never chosen a sampling
     # mode (and didn't pass one this call), ask before spending any vision
@@ -28941,6 +28961,26 @@ def _media_analysis_sync(action: str, params: Optional[Dict[str, Any]] = None, c
         if not root.get("success"):
             return root
         project_root = root["project_root"]
+        if channel_run or channel_query:
+            import sqlite3
+            from src.utils import channel_audio, output_paths as channel_output_paths
+            clip_ref = p.get("clip_id") or p.get("clip_uuid")
+            if not clip_ref:
+                return _err("Channel analysis requires clip_id or clip_uuid")
+            if channel_run:
+                try:
+                    clip = channel_audio.resolve_clip(project_root, clip_ref)
+                except (ValueError, OSError, sqlite3.Error) as exc:
+                    return _err(str(exc))
+                mp = proj.GetMediaPool()
+                item = _find_clip(mp.GetRootFolder(), clip["resolve_clip_id"]) if mp else None
+                source_path = item.GetClipProperty("File Path") if item else None
+                if not source_path or not clip["file_path"]:
+                    return _err("Could not verify the original Media Pool source")
+                if not channel_output_paths.same_file(source_path, clip["file_path"]):
+                    return _err("Original Media Pool source differs from the analysis index")
+                return channel_audio.handle(action, project_root, clip_ref, p, clip=clip)
+            return channel_audio.handle(action, project_root, clip_ref, p)
         if action == "summarize":
             return summarize_media_analysis_reports(project_root)
         if action == "get_report":

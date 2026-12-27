@@ -678,6 +678,30 @@ print(json.dumps(result, indent=2))
 
 ---
 
+### Compare two microphones recorded in one stereo stream
+
+Use the Media Pool selection to obtain clip IDs. For each chosen clip already
+in the analysis index, call `media_analysis` with action `strata_run` and
+`{"clip_id":"<id>","analyzers":["channel_audio"],"audio_channels":[0,1]}`.
+The optional `audio_stream_index` defaults to the first audio stream (0).
+Channel 0 and channel 1 refer to the first and second physical inputs in that
+stream. The server's Python environment needs OpenAI Whisper and a verified
+`large-v3-turbo.pt` in the local Whisper cache.
+
+Call `strata_query` with
+`{"clip_id":"<id>","audio_channels":[0,1],"start_seconds":12,"end_seconds":18}`
+to read timed words and roughly one-second level windows. Times are relative to
+the original clip. A window touching the requested range includes the full
+window's measurements. Compare the spoken content, RMS, peaks, and full-scale
+sample fractions. The quieter short-block RMS is a relative background
+indicator and Whisper word probabilities reflect recognition confidence.
+
+Each result is a separate file under `clips/<clip_dir>/audio_channels/`.
+Repeated runs reuse valid reports. A run with `audio_channels:[1]` and
+`force:true` refreshes only the second channel. Both actions accept the
+absolute `project_root` of an existing analysis index for use without a Resolve
+connection.
+
 ## Analysis Output Format
 
 Save as JSON sidecar files:
